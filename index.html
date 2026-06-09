@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Portfolio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,48 +17,49 @@
                 <li><a href="#about">About</a></li>
                 <li><a href="#projects">Projects</a></li>
                 <li><a href="#contact">Contact</a></li>
+                <li><button id="theme-toggle" class="theme-btn" aria-label="Toggle Dark Mode"><i class="fas fa-moon"></i></button></li>
             </ul>
         </div>
     </nav>
 
     <header id="about" class="hero">
         <div class="hero-content">
-            <div class="profile-img-container">
+            <div class="profile-img-container hidden">
                 <img src="images/profile.jpg" alt="Profile Photo" class="profile-photo">
             </div>
             
-            <div class="hero-text">
+            <div class="hero-text hidden">
                 <h1>Hi, I'm <span class="highlight">Dikshit Ghimire</span></h1>
                 <p>Second-Year B.Tech CSE Student @ Amrita Vishwa Vidyapeetham, Bangalore</p>
                 <p class="skills">Skills: HTML | CSS | JavaScript | Java (OOP) | Python</p>
-                <a href="#projects" class="btn">View My Work</a>
+                <a href="#projects" class="btn">View My Work <i class="fas fa-arrow-right"></i></a>
             </div>
         </div>
     </header>
 
     <section id="projects" class="projects-section">
-        <h2>My Projects</h2>
+        <h2 class="hidden">My Projects</h2>
         <div class="project-grid">
             
-            <div class="project-card">
+            <div class="project-card hidden">
                 <h3>Real-Time Chess Application</h3>
                 <p>A web-based chess game featuring custom game logic, UI overlays, and optimized mobile responsiveness.</p>
                 <div class="tags"><span>JavaScript</span><span>HTML/CSS</span></div>
-                <a href="https://dichess.vercel.app/" class="project-link" target="_blank">View Project</a>
+                <a href="https://dichess.vercel.app/" class="project-link" target="_blank">View Project <i class="fas fa-external-link-alt"></i></a>
             </div>
 
-            <div class="project-card">
+            <div class="project-card hidden">
                 <h3>E-Commerce Interface Clone</h3>
                 <p>A pixel-perfect frontend replica of an e-commerce platform built strictly without JavaScript to master styling and layout techniques.</p>
                 <div class="tags"><span>HTML</span><span>CSS</span></div>
-                <a href="#" class="project-link">View Project</a>
+                <a href="#" class="project-link">View Project <i class="fas fa-external-link-alt"></i></a>
             </div>
 
-            <div class="project-card">
+            <div class="project-card hidden">
                 <h3>19 Years of Memories</h3>
                 <p>A highly interactive, custom birthday webpage featuring unique mouse-hover effects and personalized UI animations.</p>
                 <div class="tags"><span>UI/UX</span><span>JavaScript</span></div>
-                <a href="https://special-birthday-webpage.vercel.app/" class="project-link" target="_blank">View Project</a>
+                <a href="https://special-birthday-webpage.vercel.app/" class="project-link" target="_blank">View Project <i class="fas fa-external-link-alt"></i></a>
             </div>
 
         </div>
@@ -66,8 +69,8 @@
         <h2>Let's Connect</h2>
         <p>I am always open to discussing new projects, creative ideas or opportunities to be part of your visions.</p>
         <div class="social-links">
-            <a href="https://github.com/demisewastaken" target="_blank">GitHub: demisewastaken</a>
-            <a href="mailto:dikshitghimire100@gmail.com">Email Me</a>
+            <a href="https://github.com/demisewastaken" target="_blank"><i class="fab fa-github"></i> GitHub</a>
+            <a href="mailto:dikshitghimire100@gmail.com"><i class="fas fa-envelope"></i> Email Me</a>
         </div>
         <p class="copyright">© 2026 Dikshit Ghimire. Built from scratch.</p>
     </footer>
