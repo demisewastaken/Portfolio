@@ -1,86 +1,82 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dikshit Ghimire | Portfolio</title>
-    <link rel="icon" type="image/png" href="images/logo.png">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-
-    <nav id="navbar">
-        <div class="nav-content">
-            <h2 class="logo"><span class="highlight">DG</span> | Portfolio</h2>
-            <ul class="nav-links">
-                <li><a href="#about">About</a></li>
-                <li><a href="#projects">Projects</a></li>
-                <li><a href="#contact">Contact</a></li>
-                <li><button id="theme-toggle" class="theme-btn" aria-label="Toggle Dark Mode"><i class="fas fa-moon"></i></button></li>
-            </ul>
-        </div>
-    </nav>
-
-    <header id="about" class="hero">
-        <div class="hero-content">
-            <div class="profile-img-container hidden">
-                <img src="images/profile.jpg" alt="Profile Photo" class="profile-photo">
-            </div>
-            
-            <div class="hero-text hidden">
-                <h1>Hi, I'm <span class="highlight">Dikshit Ghimire</span></h1>
-                <p>Second-Year B.Tech CSE Student @ Amrita Vishwa Vidyapeetham, Bangalore</p>
-                <p class="skills">Skills: HTML | CSS | JavaScript | Java (OOP) | Python</p>
-                <a href="#projects" class="btn">View My Work <i class="fas fa-arrow-right"></i></a>
-            </div>
-        </div>
-    </header>
-
-    <section id="projects" class="projects-section">
-        <h2 class="hidden">My Projects</h2>
-        <div class="project-grid">
-            
-            <div class="project-card hidden">
-                <h3>Real-Time Chess Application</h3>
-                <p>A web-based chess game featuring custom game logic, UI overlays, and optimized mobile responsiveness.</p>
-                <div class="tags"><span>JavaScript</span><span>HTML/CSS</span></div>
-                <a href="https://dichess.vercel.app/" class="project-link" target="_blank">View Project <i class="fas fa-external-link-alt"></i></a>
-            </div>
-
-            <div class="project-card hidden">
-                <h3>E-Commerce Interface Clone</h3>
-                <p>A pixel-perfect frontend replica of an e-commerce platform built strictly without JavaScript to master styling and layout techniques.</p>
-                <div class="tags"><span>HTML</span><span>CSS</span></div>
-                <a href="#" class="project-link">View Project <i class="fas fa-external-link-alt"></i></a>
-            </div>
-
-            <div class="project-card hidden">
-                <h3>19 Years of Memories</h3>
-                <p>A highly interactive, custom birthday webpage featuring unique mouse-hover effects and personalized UI animations.</p>
-                <div class="tags"><span>UI/UX</span><span>JavaScript</span></div>
-                <a href="https://special-birthday-webpage.vercel.app/" class="project-link" target="_blank">View Project <i class="fas fa-external-link-alt"></i></a>
-            </div>
-
-        </div>
-    </section>
-
-    <footer id="contact">
-        <h2>Let's Connect</h2>
-        <p>I am always open to discussing new projects, creative ideas or opportunities to be part of your visions.</p>
-        <div class="social-links">
-            <a href="https://github.com/demisewastaken" target="_blank"><i class="fab fa-github"></i> GitHub</a>
-            
-            <a href="https://linkedin.com/in/dikshit-ghimire/" target="_blank"><i class="fab fa-linkedin"></i> LinkedIn</a>
-            
-            <a href="https://instagram.com/demisewastaken" target="_blank"><i class="fab fa-instagram"></i> Instagram</a>
-            
-            <a href="mailto:dikshitghimire100@gmail.com"><i class="fas fa-envelope"></i> Email Me</a>
-        </div>
-        <p class="copyright">© 2026 Dikshit Ghimire. Built from scratch.</p>
-    </footer>
-
-    <script src="script.js"></script>
-</body>
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#dce8f6" />
+    <link rel="icon" type="image/png" href="./images/logo.png" />
+    <link rel="apple-touch-icon" href="./images/logo.png" />
+    <title>Dikshit Ghimire • Portfolio</title>
+    <meta
+      name="description"
+      content="Portfolio OS of Dikshit Ghimire — 2nd-year B.Tech CSE student at Amrita Vishwa Vidyapeetham, Bengaluru focused on DSA, competitive programming, and full-stack systems."
+    />
+    <!--
+      Open Graph / Twitter Card preview tags.
+      NOTE: Social crawlers (LinkedIn, X, WhatsApp, Discord) require an ABSOLUTE https:// URL
+      for og:image and twitter:image. Once pushed to GitHub Pages, replace ./images/og-preview.jpg with:
+        https://demisewastaken.github.io/<REPO_NAME>/images/og-preview.jpg
+    -->
+    <meta property="og:title" content="Dikshit Ghimire • Portfolio OS" />
+    <meta
+      property="og:description"
+      content="B.Tech CSE undergrad at Amrita Bengaluru building full-stack systems, WebSocket + WASM engines, and AI fintech tools."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="./images/og-preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Dikshit Ghimire • Portfolio OS" />
+    <meta
+      name="twitter:description"
+      content="B.Tech CSE undergrad at Amrita Bengaluru building full-stack systems, WebSocket + WASM engines, and AI fintech tools."
+    />
+    <meta name="twitter:image" content="./images/og-preview.jpg" />
+    <script>
+      (function () {
+        try {
+          var savedTheme = localStorage.getItem('portfolio-theme');
+          var rawSettings = localStorage.getItem('portfolio-settings');
+          var s = rawSettings ? JSON.parse(rawSettings) : null;
+          var pref = s && (s.themeMode === 'light' || s.themeMode === 'dark' || s.themeMode === 'auto')
+            ? s.themeMode
+            : (savedTheme === 'dark' ? 'dark' : 'light');
+          var theme = pref;
+          if (pref === 'auto') {
+            var istHourStr = new Intl.DateTimeFormat('en-US', {
+              timeZone: 'Asia/Kolkata',
+              hour: 'numeric',
+              hour12: false,
+            }).format(new Date());
+            var istHour = parseInt(istHourStr, 10) % 24;
+            theme = istHour >= 6 && istHour < 18 ? 'light' : 'dark';
+          }
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.classList.toggle('dark', theme === 'dark');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', theme === 'dark' ? '#060911' : '#dce8f6');
+          }
+          if (s) {
+            if (s.accent) document.documentElement.setAttribute('data-accent', s.accent);
+            if (s.glassIntensity) document.documentElement.setAttribute('data-glass', s.glassIntensity);
+            if (typeof s.reduceMotion === 'boolean') {
+              document.documentElement.setAttribute('data-reduce-motion', s.reduceMotion ? 'true' : 'false');
+            }
+          }
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="antialiased selection:bg-sky-500/25 selection:text-slate-900 dark:selection:bg-sky-400/30 dark:selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
