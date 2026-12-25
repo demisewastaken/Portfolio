@@ -7,8 +7,19 @@ import { DesktopContextMenu } from './components/DesktopContextMenu';
 import {
   DESKTOP_FOLDER_WIDTH,
   DesktopFolder,
+  MAX_FOLDER_LABEL_LENGTH,
   clampFolderPosition,
 } from './components/DesktopFolder';
+import type { FolderContextTarget } from './components/FolderContextMenu';
+
+const FolderContextMenu = lazy(() =>
+  import('./components/FolderContextMenu').then((m) => ({ default: m.FolderContextMenu })),
+);
+const FolderPropertiesModal = lazy(() =>
+  import('./components/FolderPropertiesModal').then((m) => ({
+    default: m.FolderPropertiesModal,
+  })),
+);
 import { Dock } from './components/Dock';
 import { FocusWidget } from './components/FocusWidget';
 import { GalleryWindow } from './components/GalleryWindow';
@@ -63,6 +74,7 @@ import type { WindowId, WindowMap } from './types/window';
 const THEME_STORAGE_KEY = 'portfolio-theme';
 const SETTINGS_STORAGE_KEY = 'portfolio-settings';
 const FOLDER_POS_STORAGE_KEY = 'portfolio-folder-positions';
+const FOLDER_LABELS_STORAGE_KEY = 'portfolio-folder-labels';
 const STICKY_NOTES_STORAGE_KEY = 'portfolio-sticky-notes';
 const MAX_STICKY_NOTES = 4;
 
@@ -85,6 +97,30 @@ const BOTTOM_KEEP_PX = 96;
 const CHROME_HIDE_DELAY_MS = 260;
 
 type FolderPositionsMap = Partial<Record<WindowId, { x: number; y: number }>>;
+type FolderLabelsMap = Partial<Record<WindowId, string>>;
+
+const DESKTOP_FOLDER_MAP = new Map(desktopFolders.map((folder) => [folder.id, folder]));
+
+function readInitialFolderLabels(): FolderLabelsMap {
+  try {
+    const raw = localStorage.getItem(FOLDER_LABELS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const next: FolderLabelsMap = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      const folder = DESKTOP_FOLDER_MAP.get(key as WindowId);
+      if (!folder || typeof value !== 'string') continue;
+      const cleaned = value.trim().slice(0, MAX_FOLDER_LABEL_LENGTH);
+      if (cleaned.length > 0 && cleaned !== folder.label) {
+        next[folder.id] = cleaned;
+      }
+    }
+    return next;
+  } catch {
+    return {};
+  }
+}
 
 const DEFAULT_OFFSETS: Record<WindowId, { x: number; y: number }> = {
   about: { x: 0, y: 0 },
@@ -362,6 +398,13 @@ export function App() {
   const [folderPositions, setFolderPositions] = useState<
     Record<WindowId, { x: number; y: number }>
   >(readInitialFolderPositions);
+  const [folderLabels, setFolderLabels] = useState<FolderLabelsMap>(
+    readInitialFolderLabels,
+  );
+  const [folderContextTarget, setFolderContextTarget] =
+    useState<FolderContextTarget | null>(null);
+  const [renamingFolderId, setRenamingFolderId] = useState<WindowId | null>(null);
+  const [folderPropertiesId, setFolderPropertiesId] = useState<WindowId | null>(null);
   const [stickyNotes, setStickyNotes] = useState<StickyNoteItem[]>(
     readInitialStickyNotes,
   );
@@ -416,6 +459,9 @@ export function App() {
   const spotlightOpenRef = useRef(false);
   const missionControlOpenRef = useRef(false);
   const contextMenuOpenRef = useRef(false);
+  const folderContextOpenRef = useRef(false);
+  const folderPropsOpenRef = useRef(false);
+  const renamingFolderRef = useRef(false);
   const matrixOpenRef = useRef(false);
   const recruiterOpenRef = useRef(false);
   const powerStateRef = useRef<PowerState>('active');
@@ -442,6 +488,31 @@ export function App() {
   useEffect(() => {
     contextMenuOpenRef.current = contextMenuPos !== null;
   }, [contextMenuPos]);
+
+  useEffect(() => {
+    folderContextOpenRef.current = folderContextTarget !== null;
+  }, [folderContextTarget]);
+
+  useEffect(() => {
+    folderPropsOpenRef.current = folderPropertiesId !== null;
+  }, [folderPropertiesId]);
+
+  useEffect(() => {
+    renamingFolderRef.current = renamingFolderId !== null;
+  }, [renamingFolderId]);
+
+  // Persist custom folder display labels cleanly in localStorage.
+  useEffect(() => {
+    try {
+      if (Object.keys(folderLabels).length === 0) {
+        localStorage.removeItem(FOLDER_LABELS_STORAGE_KEY);
+      } else {
+        localStorage.setItem(FOLDER_LABELS_STORAGE_KEY, JSON.stringify(folderLabels));
+      }
+    } catch {
+      // Ignore storage failures.
+    }
+  }, [folderLabels]);
 
   useEffect(() => {
     matrixOpenRef.current = matrixOpen;
@@ -559,6 +630,9 @@ export function App() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setContextMenuPos(null);
+        setFolderContextTarget(null);
+        setFolderPropertiesId(null);
+        setRenamingFolderId(null);
         setMissionControlOpen(false);
         setMatrixOpen(false);
         setSpotlightOpen((prev) => !prev);
@@ -576,6 +650,9 @@ export function App() {
       if (event.key === 'F3' || (event.altKey && event.key.toLowerCase() === 'm')) {
         event.preventDefault();
         setContextMenuPos(null);
+        setFolderContextTarget(null);
+        setFolderPropertiesId(null);
+        setRenamingFolderId(null);
         setSpotlightOpen(false);
         setMatrixOpen(false);
         setMissionControlOpen((prev) => !prev);
@@ -877,6 +954,9 @@ export function App() {
         spotlightOpenRef.current ||
         missionControlOpenRef.current ||
         contextMenuOpenRef.current ||
+        folderContextOpenRef.current ||
+        folderPropsOpenRef.current ||
+        renamingFolderRef.current ||
         matrixOpenRef.current ||
         recruiterOpenRef.current ||
         powerStateRef.current !== 'active'
@@ -1278,6 +1358,104 @@ export function App() {
     showToast('Desktop folder positions reset.');
   }, [showToast]);
 
+  const handleResetSingleFolderPosition = useCallback(
+    (id: WindowId) => {
+      const defaults = getDefaultFolderPositions(window.innerWidth, window.innerHeight);
+      setFolderPositions((prev) => {
+        const updated = { ...prev, [id]: defaults[id] };
+        try {
+          const persistMap: FolderPositionsMap = {};
+          desktopFolders.forEach((folder) => {
+            persistMap[folder.id] = updated[folder.id];
+          });
+          localStorage.setItem(FOLDER_POS_STORAGE_KEY, JSON.stringify(persistMap));
+        } catch {
+          // Ignore storage failures.
+        }
+        return updated;
+      });
+      showToast('Reset position');
+    },
+    [showToast],
+  );
+
+  const handleFolderContextMenu = useCallback(
+    (payload: FolderContextTarget) => {
+      setContextMenuPos(null);
+      setRenamingFolderId(null);
+      setFolderContextTarget(payload);
+    },
+    [],
+  );
+
+  const handleStartFolderRename = useCallback((id: WindowId) => {
+    setFolderContextTarget(null);
+    setContextMenuPos(null);
+    setSelectedFolderId(id);
+    setRenamingFolderId(id);
+  }, []);
+
+  const handleFolderRenameCommit = useCallback(
+    (id: WindowId, rawNextLabel: string) => {
+      setRenamingFolderId(null);
+      const folder = DESKTOP_FOLDER_MAP.get(id);
+      if (!folder) return;
+      const cleaned = rawNextLabel.trim().slice(0, MAX_FOLDER_LABEL_LENGTH);
+      if (!cleaned) return;
+      const current = folderLabels[id] ?? folder.label;
+      if (cleaned === current) return;
+
+      if (cleaned === folder.label) {
+        setFolderLabels((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+        showToast(`Restored "${folder.label}"`);
+        return;
+      }
+
+      setFolderLabels((prev) => ({ ...prev, [id]: cleaned }));
+      showToast(`Renamed to "${cleaned}"`);
+    },
+    [folderLabels, showToast],
+  );
+
+  const handleResetFolderName = useCallback(
+    (id: WindowId) => {
+      const folder = DESKTOP_FOLDER_MAP.get(id);
+      if (!folder) return;
+      setFolderLabels((prev) => {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      showToast(`Restored "${folder.label}"`);
+    },
+    [showToast],
+  );
+
+  const handleCopyFolderPath = useCallback(
+    async (_id: WindowId, displayLabel: string) => {
+      const folderPath = `~/Desktop/${displayLabel}`;
+      try {
+        await navigator.clipboard.writeText(folderPath);
+        showToast('Copied path');
+      } catch {
+        showToast(`Path: ${folderPath}`);
+      }
+    },
+    [showToast],
+  );
+
+  const handleOpenFolderProperties = useCallback((id: WindowId) => {
+    if (powerStateRef.current !== 'active') return;
+    setFolderContextTarget(null);
+    setContextMenuPos(null);
+    setFolderPropertiesId(id);
+  }, []);
+
   const resetAllSettings = useCallback(() => {
     setSettings(DEFAULT_OS_SETTINGS);
     try {
@@ -1424,6 +1602,9 @@ export function App() {
   const handleRequestPower = useCallback(
     (next: Extract<PowerState, 'confirm-sleep' | 'confirm-restart' | 'confirm-shutdown'>) => {
       setContextMenuPos(null);
+      setFolderContextTarget(null);
+      setFolderPropertiesId(null);
+      setRenamingFolderId(null);
       setSpotlightOpen(false);
       setMissionControlOpen(false);
       setMatrixOpen(false);
@@ -1475,6 +1656,7 @@ export function App() {
         return;
       }
       event.preventDefault();
+      setFolderContextTarget(null);
       setContextMenuPos({ x: event.clientX, y: event.clientY });
     },
     [isDesktop],
@@ -1488,11 +1670,19 @@ export function App() {
   const isWallpaperLight = !isResolvedWallpaperDark;
   const forceLightMenuBarInk = theme === 'light' && isResolvedWallpaperDark;
 
+  const contextFolder = folderContextTarget
+    ? (DESKTOP_FOLDER_MAP.get(folderContextTarget.folderId) ?? null)
+    : null;
+  const propertiesFolder = folderPropertiesId
+    ? (DESKTOP_FOLDER_MAP.get(folderPropertiesId) ?? null)
+    : null;
+
   return (
     <div
       onClick={() => {
         setSelectedFolderId(null);
         setContextMenuPos(null);
+        setFolderContextTarget(null);
       }}
       onContextMenu={handleDesktopContextMenu}
       className="relative h-[100dvh] min-h-[100dvh] w-screen overflow-hidden text-slate-900 dark:text-slate-100"
@@ -1512,13 +1702,18 @@ export function App() {
           <div key={folder.id} className="pointer-events-auto">
             <DesktopFolder
               folder={folder}
+              displayLabel={folderLabels[folder.id] ?? folder.label}
               isSelected={selectedFolderId === folder.id}
               showLabel={settings.showFolderLabels}
               isWallpaperLight={isWallpaperLight}
+              isRenaming={renamingFolderId === folder.id}
               position={folderPositions[folder.id]}
               onSelect={setSelectedFolderId}
               onOpen={openOrFocusWindow}
               onMoveCommit={handleFolderMoveCommit}
+              onContextMenu={handleFolderContextMenu}
+              onRenameCommit={handleFolderRenameCommit}
+              onRenameCancel={() => setRenamingFolderId(null)}
             />
           </div>
         ))}
@@ -1533,11 +1728,16 @@ export function App() {
           <DesktopFolder
             key={folder.id}
             folder={folder}
+            displayLabel={folderLabels[folder.id] ?? folder.label}
             isSelected={selectedFolderId === folder.id}
             showLabel={settings.showFolderLabels}
             isWallpaperLight={isWallpaperLight}
+            isRenaming={renamingFolderId === folder.id}
             onSelect={setSelectedFolderId}
             onOpen={openOrFocusWindow}
+            onContextMenu={handleFolderContextMenu}
+            onRenameCommit={handleFolderRenameCommit}
+            onRenameCancel={() => setRenamingFolderId(null)}
           />
         ))}
       </div>
@@ -1758,6 +1958,43 @@ export function App() {
           onOpenTerminal={() => openOrFocusWindow('terminal')}
           onShowToast={showToast}
         />
+      )}
+
+      {/* Right-click Desktop Folder Context Menu */}
+      {folderContextTarget && (
+        <Suspense fallback={null}>
+          <FolderContextMenu
+            target={folderContextTarget}
+            displayLabel={
+              contextFolder ? (folderLabels[contextFolder.id] ?? contextFolder.label) : ''
+            }
+            isRenamed={Boolean(contextFolder && folderLabels[contextFolder.id])}
+            onClose={() => setFolderContextTarget(null)}
+            onOpen={openOrFocusWindow}
+            onRename={handleStartFolderRename}
+            onResetName={handleResetFolderName}
+            onGetInfo={handleOpenFolderProperties}
+            onCopyPath={(id, label) => {
+              void handleCopyFolderPath(id, label);
+            }}
+            onResetPosition={handleResetSingleFolderPosition}
+          />
+        </Suspense>
+      )}
+
+      {/* Centered Get Info / Properties Modal */}
+      {powerState === 'active' && propertiesFolder && (
+        <Suspense fallback={null}>
+          <FolderPropertiesModal
+            folder={propertiesFolder}
+            displayLabel={folderLabels[propertiesFolder.id] ?? propertiesFolder.label}
+            isRenamed={Boolean(folderLabels[propertiesFolder.id])}
+            onClose={() => setFolderPropertiesId(null)}
+            onOpen={openOrFocusWindow}
+            onRename={handleStartFolderRename}
+            onResetName={handleResetFolderName}
+          />
+        </Suspense>
       )}
 
       {/* Focus Timer & Synthesized Ambient Sound desktop widget */}

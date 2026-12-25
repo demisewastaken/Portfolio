@@ -1,22 +1,30 @@
-import { useId, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { type DesktopFolderConfig, type FolderIconBadge } from '../data/portfolio';
 import type { WindowId } from '../types/window';
 
 const DRAG_THRESHOLD_PX = 5;
 export const DESKTOP_FOLDER_WIDTH = 86;
 export const DESKTOP_FOLDER_HEIGHT = 96;
+export const MAX_FOLDER_LABEL_LENGTH = 24;
 
 interface DesktopFolderProps {
   folder: DesktopFolderConfig;
+  /** Optional custom desktop display label (never mutates WindowId or Dock IDs). */
+  displayLabel?: string;
   isSelected: boolean;
   showLabel?: boolean;
   /** True when the active wallpaper is bright/misty (independent of UI theme). */
   isWallpaperLight?: boolean;
+  /** True when inline rename input is active for this folder. */
+  isRenaming?: boolean;
   /** Viewport-absolute coordinates used when rendered in draggable desktop mode (`>= 768px`). */
   position?: { x: number; y: number };
   onSelect: (id: WindowId) => void;
   onOpen: (id: WindowId) => void;
   onMoveCommit?: (id: WindowId, next: { x: number; y: number }) => void;
+  onContextMenu?: (payload: { folderId: WindowId; x: number; y: number }) => void;
+  onRenameCommit?: (id: WindowId, nextLabel: string) => void;
+  onRenameCancel?: () => void;
 }
 
 /**
@@ -101,6 +109,112 @@ function renderEmbossedGlyph(badge: FolderIconBadge) {
   );
 }
 
+/** Reusable layered blue macOS folder SVG with embossed glyph (unique IDs via `useId`). */
+export function MacFolderIcon({
+  badge,
+  className = 'h-[45px] w-[50px] drop-shadow-[0_8px_14px_rgba(20,58,118,0.28)] sm:h-[50px] sm:w-[56px] md:h-[56px] md:w-[62px] dark:drop-shadow-[0_10px_18px_rgba(0,0,0,0.48)]',
+}: {
+  badge: FolderIconBadge;
+  className?: string;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const backGradId = `mac-folder-back-${uid}`;
+  const frontGradId = `mac-folder-front-${uid}`;
+  const rimGradId = `mac-folder-rim-${uid}`;
+  const shadowGradId = `mac-folder-crease-${uid}`;
+
+  return (
+    <svg
+      viewBox="0 0 60 54"
+      shapeRendering="geometricPrecision"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={backGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#48a5fb" />
+          <stop offset="45%" stopColor="#2782e2" />
+          <stop offset="100%" stopColor="#165eb3" />
+        </linearGradient>
+        <linearGradient id={frontGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#79c8ff" />
+          <stop offset="32%" stopColor="#4eaefb" />
+          <stop offset="72%" stopColor="#3799f7" />
+          <stop offset="100%" stopColor="#1b72d6" />
+        </linearGradient>
+        <linearGradient id={rimGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.45)" />
+          <stop offset="50%" stopColor="rgba(255,255,255,0.78)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0.45)" />
+        </linearGradient>
+        <linearGradient id={shadowGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="rgba(12, 54, 118, 0.24)" />
+          <stop offset="100%" stopColor="rgba(12, 54, 118, 0)" />
+        </linearGradient>
+      </defs>
+
+      <path
+        d="M4 9.2C4 6.33 6.33 4 9.2 4H20.8c1.55 0 3.02.7 4.02 1.9l2 2.42c.58.7 1.44 1.1 2.35 1.1H50.8c2.87 0 5.2 2.33 5.2 5.2V44c0 3.31-2.69 6-6 6H10c-3.31 0-6-2.69-6-6V9.2Z"
+        fill={`url(#${backGradId})`}
+      />
+      <path
+        d="M9.2 4.75H20.8c1.32 0 2.57.58 3.43 1.6l2 2.42c.73.88 1.81 1.38 2.95 1.38H50.8c2.45 0 4.45 2 4.45 4.45"
+        fill="none"
+        stroke="rgba(225, 244, 255, 0.48)"
+        strokeWidth="0.9"
+      />
+      <rect
+        x="6.5"
+        y="12.4"
+        width="47"
+        height="8"
+        rx="2.4"
+        fill="rgba(224, 242, 255, 0.58)"
+      />
+      <rect
+        x="4"
+        y="14.5"
+        width="52"
+        height="35.5"
+        rx="5.6"
+        fill={`url(#${frontGradId})`}
+      />
+      <rect
+        x="4"
+        y="14.5"
+        width="52"
+        height="5.5"
+        rx="3"
+        fill={`url(#${shadowGradId})`}
+      />
+      <path
+        d="M9.5 15.25H50.5"
+        stroke={`url(#${rimGradId})`}
+        strokeWidth="1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M8.5 49.1H51.5"
+        stroke="rgba(10, 44, 102, 0.36)"
+        strokeWidth="0.95"
+        strokeLinecap="round"
+      />
+      <rect
+        x="4.4"
+        y="14.9"
+        width="51.2"
+        height="34.7"
+        rx="5.2"
+        fill="none"
+        stroke="rgba(18, 76, 152, 0.16)"
+        strokeWidth="0.8"
+      />
+
+      {renderEmbossedGlyph(badge)}
+    </svg>
+  );
+}
+
 export function clampFolderPosition(
   pos: { x: number; y: number },
   viewportWidth: number,
@@ -118,15 +232,24 @@ export function clampFolderPosition(
 
 export function DesktopFolder({
   folder,
+  displayLabel,
   isSelected,
   showLabel = true,
   isWallpaperLight = false,
+  isRenaming = false,
   position,
   onSelect,
   onOpen,
   onMoveCommit,
+  onContextMenu,
+  onRenameCommit,
+  onRenameCancel,
 }: DesktopFolderProps) {
+  const label = displayLabel ?? folder.label;
   const btnRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const focusRafRef = useRef<number | null>(null);
+  const doneRef = useRef(false);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -139,11 +262,45 @@ export function DesktopFolder({
   } | null>(null);
   const suppressClickRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [draftLabel, setDraftLabel] = useState(label);
 
   const isDraggable = Boolean(position && onMoveCommit);
 
+  useEffect(() => {
+    if (!isRenaming) return;
+    doneRef.current = false;
+    setDraftLabel(label);
+    focusRafRef.current = requestAnimationFrame(() => {
+      focusRafRef.current = null;
+      const input = inputRef.current;
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+    return () => {
+      if (focusRafRef.current !== null) {
+        cancelAnimationFrame(focusRafRef.current);
+        focusRafRef.current = null;
+      }
+    };
+  }, [isRenaming, label]);
+
+  const commitRename = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    const trimmed = draftLabel.trim().slice(0, MAX_FOLDER_LABEL_LENGTH);
+    onRenameCommit?.(folder.id, trimmed);
+  };
+
+  const cancelRename = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    onRenameCancel?.();
+  };
+
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (!isDraggable || !position || event.button !== 0) return;
+    if (!isDraggable || !position || isRenaming || event.button !== 0) return;
 
     event.stopPropagation();
     const clamped = clampFolderPosition(position, window.innerWidth, window.innerHeight);
@@ -248,11 +405,19 @@ export function DesktopFolder({
     }
   };
 
-  const uid = useId().replace(/:/g, '');
-  const backGradId = `mac-folder-back-${uid}`;
-  const frontGradId = `mac-folder-front-${uid}`;
-  const rimGradId = `mac-folder-rim-${uid}`;
-  const shadowGradId = `mac-folder-crease-${uid}`;
+  const handleContextMenu = (
+    event: React.MouseEvent<HTMLButtonElement | HTMLDivElement>,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isRenaming) return;
+    onSelect(folder.id);
+    onContextMenu?.({
+      folderId: folder.id,
+      x: event.clientX,
+      y: event.clientY,
+    });
+  };
 
   const style: CSSProperties | undefined = position
     ? {
@@ -260,9 +425,68 @@ export function DesktopFolder({
         left: 0,
         top: 0,
         transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
-        zIndex: isDragging ? 15 : 10,
+        zIndex: isRenaming ? 20 : isDragging ? 15 : 10,
       }
     : undefined;
+
+  const iconBox = (
+    <div
+      className={`relative flex h-[51px] w-[56px] items-center justify-center rounded-xl transition-colors duration-150 sm:h-[58px] sm:w-[64px] md:h-[64px] md:w-[70px] ${
+        isSelected
+          ? 'accent-pill-active ring-1 ring-[var(--accent-border)]'
+          : 'group-hover:bg-slate-900/[0.08] dark:group-hover:bg-white/[0.08]'
+      }`}
+    >
+      <MacFolderIcon
+        badge={folder.iconBadge}
+        className="h-[45px] w-[50px] drop-shadow-[0_8px_14px_rgba(20,58,118,0.28)] transition-transform duration-150 group-hover:-translate-y-0.5 sm:h-[50px] sm:w-[56px] md:h-[56px] md:w-[62px] dark:drop-shadow-[0_10px_18px_rgba(0,0,0,0.48)]"
+      />
+    </div>
+  );
+
+  // Render a non-button wrapper during inline rename so <input> is never nested inside <button>.
+  if (isRenaming) {
+    return (
+      <div
+        role="group"
+        aria-label={`Rename ${label}`}
+        onContextMenu={handleContextMenu}
+        onClick={(event) => event.stopPropagation()}
+        style={style}
+        className="group flex w-[68px] shrink-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1 outline-none select-none sm:w-[76px] sm:gap-1.5 sm:px-1 md:w-[86px]"
+      >
+        {iconBox}
+        <input
+          ref={inputRef}
+          type="text"
+          value={draftLabel}
+          maxLength={MAX_FOLDER_LABEL_LENGTH}
+          aria-label="Folder name"
+          onChange={(event) => setDraftLabel(event.target.value)}
+          onBlur={commitRename}
+          onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commitRename();
+            } else if (event.key === 'Escape') {
+              event.preventDefault();
+              cancelRename();
+            }
+          }}
+          className="w-[92px] max-w-[104px] rounded-md border border-[var(--accent)] bg-white/95 px-1.5 py-0.5 text-center text-[11px] leading-tight font-medium text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.22)] ring-2 ring-[var(--accent-soft)] outline-none md:text-xs dark:bg-slate-900/95 dark:text-white"
+        />
+      </div>
+    );
+  }
 
   return (
     <button
@@ -274,115 +498,20 @@ export function DesktopFolder({
       onPointerCancel={finishDrag}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
+      onContextMenu={handleContextMenu}
       onKeyDown={handleKeyDown}
-      aria-label={`Open ${folder.label}`}
+      aria-label={`Open ${label}`}
       aria-pressed={isSelected}
       style={style}
       className={`group flex w-[68px] shrink-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1 outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:w-[76px] sm:gap-1.5 sm:px-1 md:w-[86px] ${
         isDraggable ? 'touch-none md:cursor-grab md:active:cursor-grabbing' : 'active:scale-[0.96]'
       } ${isDragging ? 'opacity-95' : ''}`}
     >
-      {/* Native macOS blue folder silhouette (~11% taller relative to width) */}
-      <div
-        className={`relative flex h-[51px] w-[56px] items-center justify-center rounded-xl transition-colors duration-150 sm:h-[58px] sm:w-[64px] md:h-[64px] md:w-[70px] ${
-          isSelected
-            ? 'accent-pill-active ring-1 ring-[var(--accent-border)]'
-            : 'group-hover:bg-slate-900/[0.08] dark:group-hover:bg-white/[0.08]'
-        }`}
-      >
-        <svg
-          viewBox="0 0 60 54"
-          shapeRendering="geometricPrecision"
-          className="h-[45px] w-[50px] drop-shadow-[0_8px_14px_rgba(20,58,118,0.28)] transition-transform duration-150 group-hover:-translate-y-0.5 sm:h-[50px] sm:w-[56px] md:h-[56px] md:w-[62px] dark:drop-shadow-[0_10px_18px_rgba(0,0,0,0.48)]"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id={backGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#48a5fb" />
-              <stop offset="45%" stopColor="#2782e2" />
-              <stop offset="100%" stopColor="#165eb3" />
-            </linearGradient>
-            <linearGradient id={frontGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#79c8ff" />
-              <stop offset="32%" stopColor="#4eaefb" />
-              <stop offset="72%" stopColor="#3799f7" />
-              <stop offset="100%" stopColor="#1b72d6" />
-            </linearGradient>
-            <linearGradient id={rimGradId} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.45)" />
-              <stop offset="50%" stopColor="rgba(255,255,255,0.78)" />
-              <stop offset="100%" stopColor="rgba(255,255,255,0.45)" />
-            </linearGradient>
-            <linearGradient id={shadowGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="rgba(12, 54, 118, 0.24)" />
-              <stop offset="100%" stopColor="rgba(12, 54, 118, 0)" />
-            </linearGradient>
-          </defs>
-
-          <path
-            d="M4 9.2C4 6.33 6.33 4 9.2 4H20.8c1.55 0 3.02.7 4.02 1.9l2 2.42c.58.7 1.44 1.1 2.35 1.1H50.8c2.87 0 5.2 2.33 5.2 5.2V44c0 3.31-2.69 6-6 6H10c-3.31 0-6-2.69-6-6V9.2Z"
-            fill={`url(#${backGradId})`}
-          />
-          <path
-            d="M9.2 4.75H20.8c1.32 0 2.57.58 3.43 1.6l2 2.42c.73.88 1.81 1.38 2.95 1.38H50.8c2.45 0 4.45 2 4.45 4.45"
-            fill="none"
-            stroke="rgba(225, 244, 255, 0.48)"
-            strokeWidth="0.9"
-          />
-          <rect
-            x="6.5"
-            y="12.4"
-            width="47"
-            height="8"
-            rx="2.4"
-            fill="rgba(224, 242, 255, 0.58)"
-          />
-          <rect
-            x="4"
-            y="14.5"
-            width="52"
-            height="35.5"
-            rx="5.6"
-            fill={`url(#${frontGradId})`}
-          />
-          <rect
-            x="4"
-            y="14.5"
-            width="52"
-            height="5.5"
-            rx="3"
-            fill={`url(#${shadowGradId})`}
-          />
-          <path
-            d="M9.5 15.25H50.5"
-            stroke={`url(#${rimGradId})`}
-            strokeWidth="1"
-            strokeLinecap="round"
-          />
-          <path
-            d="M8.5 49.1H51.5"
-            stroke="rgba(10, 44, 102, 0.36)"
-            strokeWidth="0.95"
-            strokeLinecap="round"
-          />
-          <rect
-            x="4.4"
-            y="14.9"
-            width="51.2"
-            height="34.7"
-            rx="5.2"
-            fill="none"
-            stroke="rgba(18, 76, 152, 0.16)"
-            strokeWidth="0.8"
-          />
-
-          {renderEmbossedGlyph(folder.iconBadge)}
-        </svg>
-      </div>
+      {iconBox}
 
       {showLabel && (
         <span
-          className={`max-w-full truncate rounded-md px-2 py-0.5 text-center text-[11px] leading-tight font-medium md:text-xs ${
+          className={`max-w-full truncate rounded-md px-2 py-0.5 text-center text-[11px] leading-tight font-medium md:line-clamp-2 md:max-w-[96px] md:whitespace-normal md:break-words md:text-xs ${
             isSelected
               ? 'accent-btn shadow-[0_2px_6px_rgba(0,0,0,0.28)]'
               : isWallpaperLight
@@ -390,7 +519,7 @@ export function DesktopFolder({
                 : 'folder-label-on-dark'
           }`}
         >
-          {folder.label}
+          {label}
         </span>
       )}
     </button>
